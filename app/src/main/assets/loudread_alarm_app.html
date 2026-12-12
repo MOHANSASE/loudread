@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090d16" />
+  <title>LoudRead Alarm — Android Voice &amp; Loudness Match Wake-Up App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .font-mono-clock {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.98); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(244, 63, 94, 0); }
+      100% { transform: scale(0.98); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+    .alarm-pulse {
+      animation: pulse-ring 1.6s infinite;
+    }
+    @keyframes siren-bg {
+      0%, 100% { background: radial-gradient(circle at 50% 20%, rgba(225, 29, 72, 0.28), rgba(9, 13, 22, 0.98) 70%); }
+      50% { background: radial-gradient(circle at 50% 20%, rgba(249, 115, 22, 0.32), rgba(9, 13, 22, 0.98) 70%); }
+    }
+    .ringing-backdrop {
+      animation: siren-bg 1.4s ease-in-out infinite;
+    }
+    input[type="range"] {
+      accent-color: #f43f5e;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090d16] text-slate-100 flex flex-col justify-between selection:bg-rose-500 selection:text-white">
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-[#090d16]/90 border-b border-slate-800/80">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-500/25">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base tracking-tight text-white">LoudRead</h1>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Android Ready</span>
+          </div>
+          <p class="text-xs text-slate-400">Read your message loudly to dismiss alarm</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnWakeLock" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700/80 flex items-center gap-1.5 transition" title="Keep Android screen awake">
+          <span id="wakeLockDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="wakeLockLabel" class="hidden sm:inline">Stay Awake</span>
+        </button>
+        <button id="btnPhoneGuide" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>APK &amp; Install Guide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-28 space-y-5">
+
+    <!-- Live Clock Hero Card -->
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-slate-800/90 border border-slate-800 p-5 shadow-2xl">
+      <div class="absolute -right-10 -top-10 w-44 h-44 bg-rose-500/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div class="absolute -left-10 -bottom-10 w-44 h-44 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+      <div class="flex items-center justify-between mb-2">
+        <span id="currentDateDisplay" class="text-xs font-medium text-slate-400 uppercase tracking-wider">Loading date...</span>
+        <div class="flex items-center gap-1 bg-slate-800/90 p-0.5 rounded-lg border border-slate-700/70">
+          <button id="btnFormat12" type="button" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition">12H</button>
+          <button id="btnFormat24" type="button" class="px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition">24H</button>
+        </div>
+      </div>
+
+      <div class="flex items-baseline justify-center my-3 gap-1.5">
+        <div id="liveClockDigits" class="font-mono-clock text-5xl sm:text-6xl font-extrabold tracking-tight text-white">07:00:00</div>
+        <span id="liveClockAmPm" class="font-mono-clock text-lg font-bold text-rose-400">AM</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/90">
+        <div class="flex items-center gap-2 text-xs text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+          <span id="nextAlarmCountdown">Next alarm calculated...</span>
+        </div>
+        <button id="btnQuickTestAlarm" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white shadow-md shadow-rose-500/20 flex items-center gap-1.5 transition active:scale-95">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Test Ringing Now</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800">
+      <button id="tabBtnAlarms" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white shadow flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>My Alarms</span>
+        <span id="alarmsCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-rose-500/20 text-rose-300">2</span>
+      </button>
+      <button id="tabBtnCreate" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span id="tabCreateLabel">New Alarm</span>
+      </button>
+      <button id="tabBtnMicCheck" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+        </svg>
+        <span>Mic &amp; Voice Test</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: ALARMS LIST VIEW -->
+    <section id="viewAlarms" class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-sm font-semibold text-slate-300">Scheduled Voice-Lock Alarms</h2>
+        <button id="btnAddAlarmInline" type="button" class="text-xs font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1">
+          <span>+ Add Alarm</span>
+        </button>
+      </div>
+
+      <div id="alarmsListContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: CREATE / EDIT ALARM VIEW -->
+    <section id="viewCreate" class="hidden bg-slate-900/90 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 id="formHeadingTitle" class="text-base font-bold text-white">Create Voice-Dismiss Alarm</h2>
+          <p class="text-xs text-slate-400">Set the time, loudness gate, and phrase you must read aloud</p>
+        </div>
+        <button id="btnCancelEdit" type="button" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800">Cancel</button>
+      </div>
+
+      <input type="hidden" id="editAlarmId" value="" />
+
+      <!-- Time & Label Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="inputAlarmTime" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Wake-Up Time</label>
+          <input id="inputAlarmTime" type="time" value="07:00" class="w-full rounded-2xl bg-slate-950 border border-slate-700/80 px-4 py-3 text-2xl font-mono-clock font-bold text-white focus:outline-none focus:border-rose-500" />
+        </div>
+        <div>
+          <label for="inputAlarmLabel" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Alarm Label</label>
+          <input id="inputAlarmLabel" type="text" maxlength="40" placeholder="Morning Workout &amp; Focus" value="Morning Rise &amp; Grind" class="w-full rounded-2xl bg-slate-950 border border-slate-700/80 px-3.5 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rose-500" />
+        </div>
+      </div>
+
+      <!-- Repeat Days -->
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Repeat Days</label>
+        <div id="daySelectorRow" class="grid grid-cols-7 gap-1.5">
+          <button type="button" data-day="Sun" class="day-pill py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950 text-slate-400 transition">S</button>
+          <button type="button" data-day="Mon" class="day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition">M</button>
+          <button type="button" data-day="Tue" class="day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition">T</button>
+          <button type="button" data-day="Wed" class="day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition">W</button>
+          <button type="button" data-day="Thu" class="day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition">T</button>
+          <button type="button" data-day="Fri" class="day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition">F</button>
+          <button type="button" data-day="Sat" class="day-pill py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950 text-slate-400 transition">S</button>
+        </div>
+      </div>
+
+      <!-- Required Verification Message -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="inputAlarmPhrase" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Message to Read Out Loud</label>
+          <button id="btnRandomPresetPhrase" type="button" class="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Shuffle Preset</span>
+          </button>
+        </div>
+        <textarea id="inputAlarmPhrase" rows="3" class="w-full rounded-2xl bg-slate-950 border border-slate-700/80 p-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rose-500" placeholder="Type the exact sentence you must read out loud to turn off the alarm...">I am wide awake now and ready to tackle every goal today with full energy</textarea>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <button type="button" data-preset="I am wide awake now and ready to tackle every goal today with full energy" class="preset-chip text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Motivational</button>
+          <button type="button" data-preset="My feet are on the floor and I will not go back to sleep this morning" class="preset-chip text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">No-Snooze Pledge</button>
+          <button type="button" data-preset="discipline beats motivation every single morning so let us get moving right now" class="preset-chip text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Discipline</button>
+          <button type="button" data-preset="red leather yellow leather fresh French fried fish awake and alert" class="preset-chip text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Tongue Twister</button>
+        </div>
+      </div>
+
+      <!-- Loudness & Accuracy Sliders -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="inputLoudnessGate" class="text-xs font-semibold text-slate-300">Required Voice Loudness</label>
+            <span id="loudnessGateBadge" class="text-xs font-bold text-rose-400">65% (Loud)</span>
+          </div>
+          <input id="inputLoudnessGate" type="range" min="30" max="90" step="5" value="65" class="w-full my-1" />
+          <p class="text-[11px] text-slate-400">Blocks whispering! You must project your voice above this volume level.</p>
+        </div>
+
+        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="inputMatchThreshold" class="text-xs font-semibold text-slate-300">Word Match Accuracy</label>
+            <span id="matchThresholdBadge" class="text-xs font-bold text-amber-400">85% Match</span>
+          </div>
+          <input id="inputMatchThreshold" type="range" min="60" max="100" step="5" value="85" class="w-full my-1" />
+          <p class="text-[11px] text-slate-400">Percentage of words in the message that must be spoken &amp; matched.</p>
+        </div>
+      </div>
+
+      <!-- Alarm Sound Selection -->
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Alarm Siren Sound</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-tone="siren" class="tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-500/20 text-white flex items-center justify-between">
+            <span>Urgent Siren</span>
+            <span class="text-[10px] text-rose-300">Preview</span>
+          </button>
+          <button type="button" data-tone="classic" class="tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950 text-slate-300 flex items-center justify-between">
+            <span>Digital Beep</span>
+            <span class="text-[10px] text-slate-400">Preview</span>
+          </button>
+          <button type="button" data-tone="pulse" class="tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950 text-slate-300 flex items-center justify-between">
+            <span>Heavy Pulse</span>
+            <span class="text-[10px] text-slate-400">Preview</span>
+          </button>
+          <button type="button" data-tone="chime" class="tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950 text-slate-300 flex items-center justify-between">
+            <span>Fast Chime</span>
+            <span class="text-[10px] text-slate-400">Preview</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+        <button id="btnSaveAlarm" type="button" class="flex-1 py-3 px-4 rounded-2xl font-bold text-sm bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white shadow-lg shadow-rose-500/25 transition active:scale-98">
+          Save Voice-Lock Alarm
+        </button>
+        <button id="btnSaveAndTest" type="button" class="py-3 px-4 rounded-2xl font-semibold text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          Save &amp; Test Ring Now
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 3: MICROPHONE & VOICE DIAGNOSTIC SANDBOX -->
+    <section id="viewMicCheck" class="hidden bg-slate-900/90 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-white">Microphone Loudness &amp; Speech Check</h2>
+          <p class="text-xs text-slate-400">Practice reading aloud and calibrate your phone's mic sensitivity before bedtime.</p>
+        </div>
+        <span id="speechEngineStatus" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Checking API...</span>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Live Microphone Volume</span>
+          <span id="diagVolumeText" class="font-mono-clock font-bold text-emerald-400">0% (Peak: 0%)</span>
+        </div>
+        <div class="w-full h-4 bg-slate-900 rounded-full overflow-hidden border border-slate-800 relative">
+          <div id="diagVolumeBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500 transition-all duration-75" style="width: 0%"></div>
+          <div class="absolute top-0 bottom-0 border-r-2 border-dashed border-white/70" style="left: 65%" title="Default 65% Loudness Gate"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Whisper (0–35%)</span>
+          <span>Normal (40–60%)</span>
+          <span class="text-rose-400 font-semibold">Loud Gate (65%+)</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Speech Transcript Preview</p>
+        <p id="diagTranscriptOutput" class="text-sm text-slate-200 min-h-[2.5rem] italic">"Tap Start Mic Test below and speak loudly into your phone..."</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btnStartDiagMic" type="button" class="flex-1 py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          Start Live Mic &amp; Speech Test
+        </button>
+        <button id="btnStopDiagMic" type="button" class="py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Stop Test
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FULL-SCREEN RINGING ALARM & LOUD VOICE DISMISSAL OVERLAY -->
+  <div id="ringingOverlay" class="fixed inset-0 z-50 hidden ringing-backdrop flex flex-col justify-between p-4 sm:p-6 overflow-y-auto">
+    <div class="max-w-lg w-full mx-auto my-auto space-y-4 bg-slate-950/90 backdrop-blur-2xl border border-rose-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl shadow-rose-950/60">
+
+      <!-- Top Status Row -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span>
+          <span id="ringingLabelText" class="text-xs font-bold uppercase tracking-widest text-rose-400">ALARM RINGING</span>
+        </div>
+        <span id="ringingTimeDisplay" class="font-mono-clock text-lg font-extrabold text-white">07:00 AM</span>
+      </div>
+
+      <!-- Instruction Banner -->
+      <div class="text-center space-y-1">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Read This Message Out Loud!</h2>
+        <p id="ringingRequirementSub" class="text-xs text-slate-300">
+          Speak at <span id="reqLoudnessText" class="font-bold text-rose-400">65%+ volume</span> and match <span id="reqMatchText" class="font-bold text-amber-400">85%+ words</span> to stop the alarm.
+        </p>
+      </div>
+
+      <!-- Target Message Box with Word-by-Word Highlighting -->
+      <div class="rounded-2xl bg-slate-900/95 border-2 border-slate-800 p-4 shadow-inner">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Target Message (Green = Matched)</span>
+          <span id="liveWordMatchCounter" class="text-xs font-mono-clock font-bold text-amber-400">0 / 0 words (0%)</span>
+        </div>
+        <div id="targetWordsContainer" class="flex flex-wrap gap-1.5 text-base sm:text-lg font-bold leading-relaxed"></div>
+      </div>
+
+      <!-- Dual Progress Gauges: Loudness Gate + Word Match Gate -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Gauge 1: Voice Volume / Loudness -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-300">1. Voice Loudness</span>
+            <span id="ringVolStatusBadge" class="font-mono-clock font-bold text-rose-400">Peak: 0% / 65%</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800 relative">
+            <div id="ringLiveVolBar" class="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all duration-75" style="width: 0%"></div>
+            <div id="ringTargetVolMarker" class="absolute top-0 bottom-0 border-r-2 border-white" style="left: 65%"></div>
+          </div>
+          <p id="loudnessFeedbackText" class="text-[11px] text-slate-400">Tap "Speak Out Loud" and project your voice!</p>
+        </div>
+
+        <!-- Gauge 2: Speech Match Accuracy -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-300">2. Message Match</span>
+            <span id="ringMatchStatusBadge" class="font-mono-clock font-bold text-amber-400">0% / 85%</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800 relative">
+            <div id="ringLiveMatchBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-150" style="width: 0%"></div>
+            <div id="ringTargetMatchMarker" class="absolute top-0 bottom-0 border-r-2 border-white" style="left: 85%"></div>
+          </div>
+          <p id="matchFeedbackText" class="text-[11px] text-slate-400">Waiting for spoken words...</p>
+        </div>
+      </div>
+
+      <!-- What the Microphone Heard -->
+      <div class="bg-slate-900/70 border border-slate-800/90 rounded-2xl px-3.5 py-2.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-0.5">
+          <span>Recognized Speech:</span>
+          <span id="micListeningBadge" class="text-slate-400">Siren Playing (Tap button below to speak)</span>
+        </div>
+        <p id="liveSpokenTranscript" class="text-xs sm:text-sm text-slate-200 font-medium min-h-[1.5rem] italic">"..."</p>
+      </div>
+
+      <!-- Primary Action Button: Speak Out Loud (Ducks Siren While Listening) -->
+      <div class="space-y-2">
+        <button id="btnSpeakToDismiss" type="button" class="w-full py-4 px-5 rounded-2xl font-extrabold text-base bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500 text-white shadow-xl shadow-rose-500/30 flex items-center justify-center gap-2.5 alarm-pulse transition active:scale-98">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+          <span id="btnSpeakLabel">Tap to Speak Out Loud (Mutes Siren While Listening)</span>
+        </button>
+
+        <!-- Toggleable Sandbox / Fallback Simulator for desktop or blocked-mic environments -->
+        <div class="pt-1">
+          <button id="btnToggleSimPanel" type="button" class="w-full text-center text-[11px] text-slate-400 hover:text-slate-200 underline">
+            Testing in preview without mic? Open Voice &amp; Loudness Simulator
+          </button>
+
+          <div id="simulatorPanel" class="hidden mt-2.5 p-3.5 rounded-2xl bg-slate-900 border border-slate-700/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-amber-300">Interactive Voice &amp; Volume Simulator</span>
+              <button id="btnAutoFillPhrase" type="button" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">
+                Simulate Reading Full Phrase Loudly
+              </button>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                <span>Simulated Voice Loudness:</span>
+                <span id="simVolLabel" class="font-mono-clock font-bold text-rose-400">75%</span>
+              </div>
+              <input id="simVolumeSlider" type="range" min="10" max="100" value="75" class="w-full" />
+            </div>
+            <div>
+              <input id="simSpeechInput" type="text" placeholder="Type or paste spoken words here to test live matching..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CELEBRATION / DISMISSED SUCCESS MODAL -->
+  <div id="dismissSuccessModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+        <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <div class="space-y-1">
+        <h3 class="text-xl font-extrabold text-white">Alarm Dismissed!</h3>
+        <p id="dismissStatsSummary" class="text-xs text-slate-300">You read the message loudly and matched 100% of the words.</p>
+      </div>
+      <button id="btnCloseSuccessModal" type="button" class="w-full py-3 rounded-2xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
+        Awesome, I'm Awake!
+      </button>
+    </div>
+  </div>
+
+  <!-- ANDROID APK & INSTALLATION GUIDE MODAL -->
+  <div id="phoneGuideModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white">Install LoudRead on Android (.APK / WebAPK)</h3>
+        <button id="btnClosePhoneGuide" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white">Close</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-2xl bg-slate-950 border border-emerald-500/30">
+          <p class="font-bold text-emerald-400 mb-1">Method 1: Native Android .APK (Included Project ZIP)</p>
+          <p>Download <strong>LoudRead_Android_APK_Project.zip</strong> from chat. Upload it to a free GitHub repository (it includes an automated <code>build-apk.yml</code> workflow under the <strong>Actions</strong> tab that compiles and gives you the installable <code>app-debug.apk</code> in 2 minutes without needing a PC), or open it in <strong>Android Studio</strong> and click <em>Build &gt; Build APK(s)</em>.</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+          <p class="font-bold text-white mb-1">Method 2: Instant Android Chrome WebAPK Install</p>
+          <p>Open this HTML file in <strong>Chrome on your Android phone</strong>, tap the three-dot menu (⋮), and select <strong>"Add to Home screen" / "Install app"</strong>. Android packages it into your app drawer with full-screen launch.</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+          <p class="font-bold text-white mb-1">Permissions Checklist</p>
+          <p>Grant <strong>Microphone</strong>, <strong>Notifications</strong>, and <strong>Alarms &amp; Reminders</strong> permissions so the alarm wakes your screen and listens to your voice.</p>
+        </div>
+      </div>
+      <button id="btnGotItPhoneGuide" type="button" class="w-full py-2.5 rounded-xl font-bold text-xs bg-rose-500 hover:bg-rose-400 text-white transition">
+        Got It
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-800/95 border border-slate-700 text-xs font-semibold text-white shadow-xl">
+    Saved!
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'loudread_alarms_v1';
+      var use24Hour = false;
+      var selectedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+      var selectedTone = 'siren';
+      var wakeLockSentinel = null;
+
+      var presetPhrases = [
+        'I am wide awake now and ready to tackle every goal today with full energy',
+        'My feet are on the floor and I will not go back to sleep this morning',
+        'Discipline beats motivation every single morning so let us get moving right now',
+        'Red leather yellow leather fresh French fried fish awake and alert',
+        'Today is a brand new opportunity to build momentum and do great work'
+      ];
+
+      var defaultAlarms = [
+        {
+          id: 'alm_1',
+          time: '07:00',
+          label: 'Morning Workout & Hydration',
+          days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+          phrase: 'I am wide awake now and ready to tackle every goal today with full energy',
+          loudnessGate: 65,
+          matchThreshold: 85,
+          tone: 'siren',
+          enabled: true,
+          lastTriggeredMinute: ''
+        },
+        {
+          id: 'alm_2',
+          time: '08:30',
+          label: 'Weekend Deep Work Kickoff',
+          days: ['Sat', 'Sun'],
+          phrase: 'My feet are on the floor and I will not go back to sleep this morning',
+          loudnessGate: 70,
+          matchThreshold: 80,
+          tone: 'pulse',
+          enabled: true,
+          lastTriggeredMinute: ''
+        }
+      ];
+
+      var alarms = loadAlarms();
+
+      function loadAlarms() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        return defaultAlarms.slice();
+      }
+
+      function saveAlarms() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(alarms));
+        } catch (e) {}
+        updateAlarmsBadge();
+      }
+
+      function showToast(msg) {
+        var el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        if (window._toastTimer) clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(function () {
+          el.classList.add('hidden');
+        }, 2600);
+      }
+
+      var audioCtx = null;
+      var alarmIntervalId = null;
+      var isSirenMutedForSpeech = false;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      function playSingleBurst(toneType) {
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (toneType === 'siren') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.linearRampToValueAtTime(960, now + 0.35);
+          osc.frequency.linearRampToValueAtTime(520, now + 0.7);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          osc.start(now);
+          osc.stop(now + 0.74);
+        } else if (toneType === 'classic') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.setValueAtTime(0.001, now + 0.15);
+          gain.gain.setValueAtTime(0.2, now + 0.25);
+          gain.gain.setValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (toneType === 'pulse') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.4);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.start(now);
+          osc.stop(now + 0.52);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(659.25, now);
+          osc.frequency.setValueAtTime(880, now + 0.18);
+          osc.frequency.setValueAtTime(1046.5, now + 0.36);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+          osc.start(now);
+          osc.stop(now + 0.68);
+        }
+      }
+
+      function startAlarmSirenLoop(toneType) {
+        stopAlarmSirenLoop();
+        isSirenMutedForSpeech = false;
+        playSingleBurst(toneType || 'siren');
+        alarmIntervalId = setInterval(function () {
+          if (!isSirenMutedForSpeech) {
+            playSingleBurst(toneType || 'siren');
+            if (navigator.vibrate) {
+              try { navigator.vibrate([250, 120, 250]); } catch (e) {}
+            }
+          }
+        }, 900);
+      }
+
+      function stopAlarmSirenLoop() {
+        if (alarmIntervalId) {
+          clearInterval(alarmIntervalId);
+          alarmIntervalId = null;
+        }
+      }
+
+      function formatTimeDisplay(time24) {
+        var parts = time24.split(':');
+        var h = parseInt(parts[0], 10);
+        var m = parts[1] || '00';
+        if (use24Hour) {
+          return (h < 10 ? '0' + h : '' + h) + ':' + m;
+        }
+        var ampm = h >= 12 ? 'PM' : 'AM';
+        var h12 = h % 12 || 12;
+        return (h12 < 10 ? '0' + h12 : '' + h12) + ':' + m + ' ' + ampm;
+      }
+
+      function updateLiveClock() {
+        var now = new Date();
+        var daysStr = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        var monthsStr = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var dateEl = document.getElementById('currentDateDisplay');
+        if (dateEl) {
+          dateEl.textContent = daysStr[now.getDay()] + ', ' + monthsStr[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+        }
+
+        var hrs = now.getHours();
+        var mins = now.getMinutes();
+        var secs = now.getSeconds();
+        var ampmEl = document.getElementById('liveClockAmPm');
+
+        var displayHrs = hrs;
+        if (!use24Hour) {
+          var ampm = hrs >= 12 ? 'PM' : 'AM';
+          displayHrs = hrs % 12 || 12;
+          if (ampmEl) {
+            ampmEl.textContent = ampm;
+            ampmEl.classList.remove('hidden');
+          }
+        } else if (ampmEl) {
+          ampmEl.classList.add('hidden');
+        }
+
+        var digitsEl = document.getElementById('liveClockDigits');
+        if (digitsEl) {
+          var hStr = displayHrs < 10 ? '0' + displayHrs : '' + displayHrs;
+          var mStr = mins < 10 ? '0' + mins : '' + mins;
+          var sStr = secs < 10 ? '0' + secs : '' + secs;
+          digitsEl.textContent = hStr + ':' + mStr + ':' + sStr;
+        }
+
+        var currentHHMM = (hrs < 10 ? '0' + hrs : '' + hrs) + ':' + (mins < 10 ? '0' + mins : '' + mins);
+        var shortDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        var todayShort = shortDays[now.getDay()];
+        var minuteKey = now.toDateString() + '_' + currentHHMM;
+
+        for (var i = 0; i < alarms.length; i++) {
+          var a = alarms[i];
+          if (a.enabled && a.time === currentHHMM && a.lastTriggeredMinute !== minuteKey) {
+            if (!a.days || a.days.length === 0 || a.days.indexOf(todayShort) !== -1) {
+              a.lastTriggeredMinute = minuteKey;
+              saveAlarms();
+              triggerAlarmModal(a);
+              break;
+            }
+          }
+        }
+
+        updateNextAlarmCountdown(now);
+      }
+
+      function updateNextAlarmCountdown(now) {
+        var countdownEl = document.getElementById('nextAlarmCountdown');
+        if (!countdownEl) return;
+        var enabledAlarms = alarms.filter(function (a) { return a.enabled; });
+        if (enabledAlarms.length === 0) {
+          countdownEl.textContent = 'No active alarms turned on';
+          return;
+        }
+        var minDiffMs = Infinity;
+        var nextLabel = '';
+        for (var i = 0; i < enabledAlarms.length; i++) {
+          var a = enabledAlarms[i];
+          var parts = a.time.split(':');
+          var target = new Date(now.getTime());
+          target.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+          if (target <= now) {
+            target.setDate(target.getDate() + 1);
+          }
+          var diff = target - now;
+          if (diff < minDiffMs) {
+            minDiffMs = diff;
+            nextLabel = a.label;
+          }
+        }
+        var totalMins = Math.max(1, Math.round(minDiffMs / 60000));
+        var h = Math.floor(totalMins / 60);
+        var m = totalMins % 60;
+        countdownEl.textContent = 'Next: ' + nextLabel + ' in ' + (h > 0 ? h + 'h ' : '') + m + 'm';
+      }
+
+      function updateAlarmsBadge() {
+        var badge = document.getElementById('alarmsCountBadge');
+        if (badge) badge.textContent = String(alarms.length);
+      }
+
+      function renderAlarmsList() {
+        var container = document.getElementById('alarmsListContainer');
+        if (!container) return;
+        updateAlarmsBadge();
+
+        if (alarms.length === 0) {
+          container.innerHTML =
+            '<div class="rounded-3xl bg-slate-900/70 border border-slate-800 p-8 text-center space-y-3">' +
+              '<p class="text-sm text-slate-300 font-semibold">No alarms configured yet</p>' +
+              '<p class="text-xs text-slate-400">Create your first voice-lock alarm so you have to read a message loudly to turn it off.</p>' +
+            '</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < alarms.length; i++) {
+          var a = alarms[i];
+          var timeFormatted = formatTimeDisplay(a.time);
+          var daysText = (a.days && a.days.length === 7) ? 'Every day' : (a.days && a.days.length > 0 ? a.days.join(', ') : 'One-time');
+          var cardOpacity = a.enabled ? 'border-slate-800 bg-slate-900/90' : 'border-slate-800/50 bg-slate-900/40 opacity-65';
+
+          html +=
+            '<div class="rounded-3xl border ' + cardOpacity + ' p-4 sm:p-5 transition shadow-lg space-y-3">' +
+              '<div class="flex items-start justify-between gap-3">' +
+                '<div>' +
+                  '<div class="flex items-baseline gap-2.5">' +
+                    '<span class="font-mono-clock text-3xl sm:text-4xl font-extrabold text-white">' + escapeHtml(timeFormatted) + '</span>' +
+                    '<span class="text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-full">' + a.loudnessGate + '% Loudness</span>' +
+                  '</div>' +
+                  '<p class="text-sm font-bold text-slate-200 mt-1">' + escapeHtml(a.label) + ' <span class="text-xs font-normal text-slate-400">• ' + escapeHtml(daysText) + '</span></p>' +
+                '</div>' +
+                '<button type="button" data-action="toggle" data-id="' + a.id + '" class="w-12 h-7 rounded-full transition-colors p-1 flex items-center ' + (a.enabled ? 'bg-rose-500 justify-end' : 'bg-slate-700 justify-start') + '" title="Toggle Alarm">' +
+                  '<span class="w-5 h-5 rounded-full bg-white shadow"></span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="rounded-2xl bg-slate-950/90 border border-slate-800/90 p-3">' +
+                '<p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Required Read-Aloud Message (' + a.matchThreshold + '% Match Gate)</p>' +
+                '<p class="text-xs sm:text-sm text-slate-200 font-medium italic">"' + escapeHtml(a.phrase) + '"</p>' +
+              '</div>' +
+              '<div class="flex items-center justify-between pt-1 gap-2">' +
+                '<button type="button" data-action="test" data-id="' + a.id + '" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 transition">' +
+                  '<span>Ring &amp; Test Voice Lock</span>' +
+                '</button>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<button type="button" data-action="edit" data-id="' + a.id + '" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Edit</button>' +
+                  '<button type="button" data-action="delete" data-id="' + a.id + '" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-300 transition">Delete</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+        container.innerHTML = html;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function switchTab(tabName) {
+        var views = {
+          alarms: document.getElementById('viewAlarms'),
+          create: document.getElementById('viewCreate'),
+          mic: document.getElementById('viewMicCheck')
+        };
+        var btns = {
+          alarms: document.getElementById('tabBtnAlarms'),
+          create: document.getElementById('tabBtnCreate'),
+          mic: document.getElementById('tabBtnMicCheck')
+        };
+        Object.keys(views).forEach(function (k) {
+          if (views[k]) {
+            if (k === tabName) views[k].classList.remove('hidden');
+            else views[k].classList.add('hidden');
+          }
+          if (btns[k]) {
+            if (k === tabName) {
+              btns[k].className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white shadow flex items-center justify-center gap-1.5 transition';
+            } else {
+              btns[k].className = 'py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition';
+            }
+          }
+        });
+        if (tabName !== 'mic') {
+          stopDiagnosticMic();
+        }
+      }
+
+      function renderDayPills() {
+        var pills = document.querySelectorAll('.day-pill');
+        for (var i = 0; i < pills.length; i++) {
+          var d = pills[i].getAttribute('data-day');
+          if (selectedDays.indexOf(d) !== -1) {
+            pills[i].className = 'day-pill py-2 rounded-xl text-xs font-bold border border-rose-500 bg-rose-500/20 text-rose-300 transition';
+          } else {
+            pills[i].className = 'day-pill py-2 rounded-xl text-xs font-bold border border-slate-700 bg-slate-950 text-slate-400 transition';
+          }
+        }
+      }
+
+      function renderToneOptions() {
+        var opts = document.querySelectorAll('.tone-option');
+        for (var i = 0; i < opts.length; i++) {
+          var t = opts[i].getAttribute('data-tone');
+          if (t === selectedTone) {
+            opts[i].className = 'tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-500/20 text-white flex items-center justify-between';
+          } else {
+            opts[i].className = 'tone-option py-2 px-3 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-950 text-slate-300 flex items-center justify-between';
+          }
+        }
+      }
+
+      function openCreateForm(alarmToEdit) {
+        var titleEl = document.getElementById('formHeadingTitle');
+        var tabLabel = document.getElementById('tabCreateLabel');
+        if (alarmToEdit) {
+          document.getElementById('editAlarmId').value = alarmToEdit.id;
+          document.getElementById('inputAlarmTime').value = alarmToEdit.time;
+          document.getElementById('inputAlarmLabel').value = alarmToEdit.label;
+          document.getElementById('inputAlarmPhrase').value = alarmToEdit.phrase;
+          document.getElementById('inputLoudnessGate').value = alarmToEdit.loudnessGate;
+          document.getElementById('inputMatchThreshold').value = alarmToEdit.matchThreshold;
+          selectedDays = (alarmToEdit.days || []).slice();
+          selectedTone = alarmToEdit.tone || 'siren';
+          if (titleEl) titleEl.textContent = 'Edit Voice-Lock Alarm';
+          if (tabLabel) tabLabel.textContent = 'Edit Alarm';
+        } else {
+          document.getElementById('editAlarmId').value = '';
+          document.getElementById('inputAlarmTime').value = '07:00';
+          document.getElementById('inputAlarmLabel').value = 'Morning Rise & Focus';
+          document.getElementById('inputAlarmPhrase').value = presetPhrases[0];
+          document.getElementById('inputLoudnessGate').value = 65;
+          document.getElementById('inputMatchThreshold').value = 85;
+          selectedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+          selectedTone = 'siren';
+          if (titleEl) titleEl.textContent = 'Create Voice-Dismiss Alarm';
+          if (tabLabel) tabLabel.textContent = 'New Alarm';
+        }
+        updateSliderBadges();
+        renderDayPills();
+        renderToneOptions();
+        switchTab('create');
+      }
+
+      function updateSliderBadges() {
+        var loudVal = parseInt(document.getElementById('inputLoudnessGate').value, 10) || 65;
+        var matchVal = parseInt(document.getElementById('inputMatchThreshold').value, 10) || 85;
+        var loudDesc = loudVal >= 80 ? 'Shout' : (loudVal >= 60 ? 'Loud' : 'Moderate');
+        document.getElementById('loudnessGateBadge').textContent = loudVal + '% (' + loudDesc + ')';
+        document.getElementById('matchThresholdBadge').textContent = matchVal + '% Match';
+      }
+
+      function collectAndSaveAlarm() {
+        var editId = document.getElementById('editAlarmId').value;
+        var timeVal = document.getElementById('inputAlarmTime').value || '07:00';
+        var labelVal = (document.getElementById('inputAlarmLabel').value || '').trim() || 'Voice Alarm';
+        var phraseVal = (document.getElementById('inputAlarmPhrase').value || '').trim();
+        if (!phraseVal) {
+          phraseVal = presetPhrases[0];
+          document.getElementById('inputAlarmPhrase').value = phraseVal;
+        }
+        var loudVal = parseInt(document.getElementById('inputLoudnessGate').value, 10) || 65;
+        var matchVal = parseInt(document.getElementById('inputMatchThreshold').value, 10) || 85;
+
+        var savedObj = null;
+        if (editId) {
+          for (var i = 0; i < alarms.length; i++) {
+            if (alarms[i].id === editId) {
+              alarms[i].time = timeVal;
+              alarms[i].label = labelVal;
+              alarms[i].phrase = phraseVal;
+              alarms[i].loudnessGate = loudVal;
+              alarms[i].matchThreshold = matchVal;
+              alarms[i].days = selectedDays.slice();
+              alarms[i].tone = selectedTone;
+              alarms[i].enabled = true;
+              savedObj = alarms[i];
+              break;
+            }
+          }
+        }
+        if (!savedObj) {
+          savedObj = {
+            id: 'alm_' + Date.now(),
+            time: timeVal,
+            label: labelVal,
+            days: selectedDays.slice(),
+            phrase: phraseVal,
+            loudnessGate: loudVal,
+            matchThreshold: matchVal,
+            tone: selectedTone,
+            enabled: true,
+            lastTriggeredMinute: ''
+          };
+          alarms.unshift(savedObj);
+        }
+
+        saveAlarms();
+        renderAlarmsList();
+        document.getElementById('tabCreateLabel').textContent = 'New Alarm';
+        return savedObj;
+      }
+
+      function normalizeWords(text) {
+        return String(text || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s']/g, ' ')
+          .split(/\s+/)
+          .filter(function (w) { return w.length > 0; });
+      }
+
+      var activeAlarm = null;
+      var targetWordList = [];
+      var matchedWordFlags = [];
+      var peakLoudnessReached = 0;
+      var currentLoudness = 0;
+      var currentMatchPercent = 0;
+      var fullTranscriptAccumulated = '';
+
+      var micStream = null;
+      var micAnalyser = null;
+      var micRafId = null;
+      var speechRec = null;
+      var isListeningForDismiss = false;
+
+      function triggerAlarmModal(alarmObj) {
+        activeAlarm = alarmObj || alarms[0] || defaultAlarms[0];
+        targetWordList = normalizeWords(activeAlarm.phrase);
+        matchedWordFlags = targetWordList.map(function () { return false; });
+        peakLoudnessReached = 0;
+        currentLoudness = 0;
+        currentMatchPercent = 0;
+        fullTranscriptAccumulated = '';
+
+        document.getElementById('ringingLabelText').textContent = activeAlarm.label.toUpperCase();
+        document.getElementById('ringingTimeDisplay').textContent = formatTimeDisplay(activeAlarm.time);
+        document.getElementById('reqLoudnessText').textContent = activeAlarm.loudnessGate + '%+ volume';
+        document.getElementById('reqMatchText').textContent = activeAlarm.matchThreshold + '%+ words';
+        document.getElementById('ringTargetVolMarker').style.left = activeAlarm.loudnessGate + '%';
+        document.getElementById('ringTargetMatchMarker').style.left = activeAlarm.matchThreshold + '%';
+        document.getElementById('liveSpokenTranscript').textContent = '"..."';
+        document.getElementById('simSpeechInput').value = '';
+
+        renderTargetWordsBox();
+        updateVerificationGauges();
+
+        document.getElementById('ringingOverlay').classList.remove('hidden');
+        startAlarmSirenLoop(activeAlarm.tone);
+      }
+
+      function renderTargetWordsBox() {
+        var container = document.getElementById('targetWordsContainer');
+        if (!container || !activeAlarm) return;
+        var rawTokens = String(activeAlarm.phrase).trim().split(/\s+/);
+        var html = '';
+        var matchedCount = 0;
+        for (var i = 0; i < rawTokens.length; i++) {
+          var isMatched = matchedWordFlags[i];
+          if (isMatched) matchedCount++;
+          var cls = isMatched
+            ? 'px-2.5 py-1 rounded-xl bg-emerald-500/25 border border-emerald-400 text-emerald-200 shadow-sm transition-all'
+            : 'px-2.5 py-1 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 transition-all';
+          html += '<span class="' + cls + '">' + escapeHtml(rawTokens[i]) + '</span>';
+        }
+        container.innerHTML = html;
+        var total = Math.max(1, targetWordList.length);
+        currentMatchPercent = Math.round((matchedCount / total) * 100);
+        document.getElementById('liveWordMatchCounter').textContent =
+          matchedCount + ' / ' + targetWordList.length + ' words (' + currentMatchPercent + '%)';
+      }
+
+      function evaluateSpokenText(transcriptText, loudnessValue) {
+        if (!activeAlarm) return;
+        var spokenWords = normalizeWords(transcriptText);
+        var spokenSet = {};
+        for (var s = 0; s < spokenWords.length; s++) {
+          spokenSet[spokenWords[s]] = (spokenSet[spokenWords[s]] || 0) + 1;
+        }
+
+        for (var i = 0; i < targetWordList.length; i++) {
+          var targetW = targetWordList[i];
+          if (spokenSet[targetW] && spokenSet[targetW] > 0) {
+            matchedWordFlags[i] = true;
+            spokenSet[targetW]--;
+          }
+        }
+
+        if (typeof loudnessValue === 'number' && loudnessValue > peakLoudnessReached) {
+          peakLoudnessReached = loudnessValue;
+        }
+
+        renderTargetWordsBox();
+        updateVerificationGauges();
+        checkDismissalConditions();
+      }
+
+      function updateVerificationGauges() {
+        if (!activeAlarm) return;
+        var reqLoud = activeAlarm.loudnessGate;
+        var reqMatch = activeAlarm.matchThreshold;
+
+        var volBar = document.getElementById('ringLiveVolBar');
+        if (volBar) volBar.style.width = Math.min(100, Math.max(currentLoudness, peakLoudnessReached)) + '%';
+
+        var volBadge = document.getElementById('ringVolStatusBadge');
+        var loudPassed = peakLoudnessReached >= reqLoud;
+        if (volBadge) {
+          volBadge.textContent = 'Peak: ' + Math.round(peakLoudnessReached) + '% / ' + reqLoud + '%';
+          volBadge.className = 'font-mono-clock font-bold ' + (loudPassed ? 'text-emerald-400' : 'text-rose-400');
+        }
+
+        var loudFb = document.getElementById('loudnessFeedbackText');
+        if (loudFb) {
+          if (loudPassed) {
+            loudFb.textContent = 'Loudness gate passed! Keep reading the words.';
+            loudFb.className = 'text-[11px] text-emerald-400 font-semibold';
+          } else if (peakLoudnessReached > 15) {
+            loudFb.textContent = 'Too quiet! Speak louder (' + reqLoud + '%+ needed).';
+            loudFb.className = 'text-[11px] text-amber-400 font-semibold';
+          } else {
+            loudFb.textContent = 'Speak loudly into the microphone!';
+            loudFb.className = 'text-[11px] text-slate-400';
+          }
+        }
+
+        var matchBar = document.getElementById('ringLiveMatchBar');
+        if (matchBar) matchBar.style.width = Math.min(100, currentMatchPercent) + '%';
+
+        var matchBadge = document.getElementById('ringMatchStatusBadge');
+        var matchPassed = currentMatchPercent >= reqMatch;
+        if (matchBadge) {
+          matchBadge.textContent = currentMatchPercent + '% / ' + reqMatch + '%';
+          matchBadge.className = 'font-mono-clock font-bold ' + (matchPassed ? 'text-emerald-400' : 'text-amber-400');
+        }
+
+        var matchFb = document.getElementById('matchFeedbackText');
+        if (matchFb) {
+          if (matchPassed && !loudPassed) {
+            matchFb.textContent = 'Words matched, now say a word LOUDER (' + reqLoud + '%+)!';
+            matchFb.className = 'text-[11px] text-rose-400 font-semibold';
+          } else if (matchPassed) {
+            matchFb.textContent = 'Message verified!';
+            matchFb.className = 'text-[11px] text-emerald-400 font-semibold';
+          } else {
+            matchFb.textContent = 'Read the highlighted words above aloud.';
+            matchFb.className = 'text-[11px] text-slate-400';
+          }
+        }
+      }
+
+      function checkDismissalConditions() {
+        if (!activeAlarm) return;
+        var loudPassed = peakLoudnessReached >= activeAlarm.loudnessGate;
+        var matchPassed = currentMatchPercent >= activeAlarm.matchThreshold;
+        if (loudPassed && matchPassed) {
+          completeAlarmDismissal();
+        }
+      }
+
+      function completeAlarmDismissal() {
+        stopDismissListening();
+        stopAlarmSirenLoop();
+        document.getElementById('ringingOverlay').classList.add('hidden');
+        var summaryEl = document.getElementById('dismissStatsSummary');
+        if (summaryEl && activeAlarm) {
+          summaryEl.textContent =
+            'Matched ' + currentMatchPercent + '% of "' + activeAlarm.label + '" at ' + Math.round(peakLoudnessReached) + '% peak voice volume.';
+        }
+        document.getElementById('dismissSuccessModal').classList.remove('hidden');
+        activeAlarm = null;
+      }
+
+      function startDismissListening() {
+        if (isListeningForDismiss) {
+          stopDismissListening();
+          return;
+        }
+        isListeningForDismiss = true;
+        isSirenMutedForSpeech = true;
+
+        var btnLabel = document.getElementById('btnSpeakLabel');
+        var badge = document.getElementById('micListeningBadge');
+        if (btnLabel) btnLabel.textContent = 'Listening Now... Speak Loudly! (Tap to Pause)';
+        if (badge) {
+          badge.textContent = 'MIC LIVE — Speak Loudly!';
+          badge.className = 'text-emerald-400 font-bold animate-pulse';
+        }
+
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+            .then(function (stream) {
+              micStream = stream;
+              var ctx = ensureAudioContext();
+              var source = ctx.createMediaStreamSource(stream);
+              micAnalyser = ctx.createAnalyser();
+              micAnalyser.fftSize = 512;
+              source.connect(micAnalyser);
+              var dataArr = new Uint8Array(micAnalyser.frequencyBinCount);
+
+              function updateMeter() {
+                if (!isListeningForDismiss || !micAnalyser) return;
+                micAnalyser.getByteTimeDomainData(dataArr);
+                var sumSquares = 0;
+                for (var i = 0; i < dataArr.length; i++) {
+                  var norm = (dataArr[i] - 128) / 128;
+                  sumSquares += norm * norm;
+                }
+                var rms = Math.sqrt(sumSquares / dataArr.length);
+                var scaledVol = Math.min(100, Math.round(rms * 280));
+                currentLoudness = scaledVol;
+                if (scaledVol > peakLoudnessReached) {
+                  peakLoudnessReached = scaledVol;
+                }
+                updateVerificationGauges();
+                checkDismissalConditions();
+                micRafId = requestAnimationFrame(updateMeter);
+              }
+              micRafId = requestAnimationFrame(updateMeter);
+            })
+            .catch(function () {
+              document.getElementById('simulatorPanel').classList.remove('hidden');
+              showToast('Mic access blocked in preview — use Simulator below or open on Android');
+            });
+        } else {
+          document.getElementById('simulatorPanel').classList.remove('hidden');
+        }
+
+        var SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognitionClass) {
+          try {
+            speechRec = new SpeechRecognitionClass();
+            speechRec.continuous = true;
+            speechRec.interimResults = true;
+            speechRec.lang = 'en-US';
+
+            speechRec.onresult = function (event) {
+              var interim = '';
+              for (var i = event.resultIndex; i < event.results.length; i++) {
+                var textPiece = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                  fullTranscriptAccumulated += ' ' + textPiece;
+                } else {
+                  interim += ' ' + textPiece;
+                }
+              }
+              var combined = (fullTranscriptAccumulated + ' ' + interim).trim();
+              document.getElementById('liveSpokenTranscript').textContent = '"' + combined + '"';
+              evaluateSpokenText(combined, currentLoudness);
+            };
+
+            speechRec.onerror = function () {
+              document.getElementById('simulatorPanel').classList.remove('hidden');
+            };
+
+            speechRec.onend = function () {
+              if (isListeningForDismiss && activeAlarm) {
+                try { speechRec.start(); } catch (e) {}
+              }
+            };
+
+            speechRec.start();
+          } catch (e) {
+            document.getElementById('simulatorPanel').classList.remove('hidden');
+          }
+        } else {
+          document.getElementById('simulatorPanel').classList.remove('hidden');
+        }
+      }
+
+      function stopDismissListening() {
+        isListeningForDismiss = false;
+        isSirenMutedForSpeech = false;
+        if (micRafId) {
+          cancelAnimationFrame(micRafId);
+          micRafId = null;
+        }
+        if (micStream) {
+          micStream.getTracks().forEach(function (t) { t.stop(); });
+          micStream = null;
+        }
+        if (speechRec) {
+          try { speechRec.stop(); } catch (e) {}
+          speechRec = null;
+        }
+        var btnLabel = document.getElementById('btnSpeakLabel');
+        var badge = document.getElementById('micListeningBadge');
+        if (btnLabel) btnLabel.textContent = 'Tap to Speak Out Loud (Mutes Siren While Listening)';
+        if (badge) {
+          badge.textContent = 'Siren Playing (Tap button below to speak)';
+          badge.className = 'text-slate-400';
+        }
+      }
+
+      var diagStream = null;
+      var diagRaf = null;
+      var diagRec = null;
+      var diagPeak = 0;
+
+      function checkBrowserSpeechSupport() {
+        var statusEl = document.getElementById('speechEngineStatus');
+        if (!statusEl) return;
+        var hasSpeech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+        var hasMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+        if (hasSpeech && hasMedia) {
+          statusEl.textContent = 'Web Speech + Mic Ready';
+          statusEl.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        } else {
+          statusEl.textContent = 'Simulator Mode Active';
+          statusEl.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        }
+      }
+
+      function startDiagnosticMic() {
+        stopDiagnosticMic();
+        diagPeak = 0;
+        var outEl = document.getElementById('diagTranscriptOutput');
+        if (outEl) outEl.textContent = '"Listening... Speak a test phrase loudly into your microphone!"';
+
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          navigator.mediaDevices.getUserMedia({ audio: true })
+            .then(function (stream) {
+              diagStream = stream;
+              var ctx = ensureAudioContext();
+              var src = ctx.createMediaStreamSource(stream);
+              var analyser = ctx.createAnalyser();
+              analyser.fftSize = 512;
+              src.connect(analyser);
+              var buf = new Uint8Array(analyser.frequencyBinCount);
+
+              function loop() {
+                if (!diagStream) return;
+                analyser.getByteTimeDomainData(buf);
+                var sum = 0;
+                for (var i = 0; i < buf.length; i++) {
+                  var n = (buf[i] - 128) / 128;
+                  sum += n * n;
+                }
+                var vol = Math.min(100, Math.round(Math.sqrt(sum / buf.length) * 280));
+                if (vol > diagPeak) diagPeak = vol;
+                document.getElementById('diagVolumeBar').style.width = vol + '%';
+                document.getElementById('diagVolumeText').textContent = vol + '% (Peak: ' + diagPeak + '%)';
+                diagRaf = requestAnimationFrame(loop);
+              }
+              diagRaf = requestAnimationFrame(loop);
+            })
+            .catch(function () {
+              if (outEl) outEl.textContent = '"Microphone permission denied or unavailable in this preview frame."';
+            });
+        }
+
+        var SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognitionClass) {
+          try {
+            diagRec = new SpeechRecognitionClass();
+            diagRec.continuous = true;
+            diagRec.interimResults = true;
+            diagRec.lang = 'en-US';
+            diagRec.onresult = function (e) {
+              var txt = '';
+              for (var i = 0; i < e.results.length; i++) {
+                txt += e.results[i][0].transcript + ' ';
+              }
+              if (outEl) outEl.textContent = '"' + txt.trim() + '"';
+            };
+            diagRec.start();
+          } catch (e) {}
+        }
+      }
+
+      function stopDiagnosticMic() {
+        if (diagRaf) {
+          cancelAnimationFrame(diagRaf);
+          diagRaf = null;
+        }
+        if (diagStream) {
+          diagStream.getTracks().forEach(function (t) { t.stop(); });
+          diagStream = null;
+        }
+        if (diagRec) {
+          try { diagRec.stop(); } catch (e) {}
+          diagRec = null;
+        }
+      }
+
+      function toggleWakeLock() {
+        var label = document.getElementById('wakeLockLabel');
+        var dot = document.getElementById('wakeLockDot');
+        if (wakeLockSentinel) {
+          wakeLockSentinel.release().then(function () {
+            wakeLockSentinel = null;
+            if (label) label.textContent = 'Stay Awake';
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+            showToast('Screen Wake Lock released');
+          });
+          return;
+        }
+        if ('wakeLock' in navigator) {
+          navigator.wakeLock.request('screen')
+            .then(function (sentinel) {
+              wakeLockSentinel = sentinel;
+              if (label) label.textContent = 'Awake Locked';
+              if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+              showToast('Screen will stay awake for your alarm');
+            })
+            .catch(function () {
+              showToast('Keep screen open on charger overnight');
+            });
+        } else {
+          showToast('Keep phone plugged in so alarm stays active');
+        }
+      }
+
+      function initEvents() {
+        document.getElementById('btnFormat12').addEventListener('click', function () {
+          use24Hour = false;
+          this.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition';
+          document.getElementById('btnFormat24').className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition';
+          updateLiveClock();
+          renderAlarmsList();
+        });
+
+        document.getElementById('btnFormat24').addEventListener('click', function () {
+          use24Hour = true;
+          this.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition';
+          document.getElementById('btnFormat12').className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition';
+          updateLiveClock();
+          renderAlarmsList();
+        });
+
+        document.getElementById('tabBtnAlarms').addEventListener('click', function () { switchTab('alarms'); });
+        document.getElementById('tabBtnCreate').addEventListener('click', function () { openCreateForm(null); });
+        document.getElementById('tabBtnMicCheck').addEventListener('click', function () { switchTab('mic'); });
+        document.getElementById('btnAddAlarmInline').addEventListener('click', function () { openCreateForm(null); });
+        document.getElementById('btnCancelEdit').addEventListener('click', function () {
+          document.getElementById('tabCreateLabel').textContent = 'New Alarm';
+          switchTab('alarms');
+        });
+
+        document.getElementById('btnQuickTestAlarm').addEventListener('click', function () {
+          triggerAlarmModal(alarms[0] || defaultAlarms[0]);
+        });
+
+        document.getElementById('alarmsListContainer').addEventListener('click', function (e) {
+          var btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          var action = btn.getAttribute('data-action');
+          var id = btn.getAttribute('data-id');
+          var targetAlarm = null;
+          for (var i = 0; i < alarms.length; i++) {
+            if (alarms[i].id === id) {
+              targetAlarm = alarms[i];
+              break;
+            }
+          }
+          if (!targetAlarm) return;
+
+          if (action === 'toggle') {
+            targetAlarm.enabled = !targetAlarm.enabled;
+            saveAlarms();
+            renderAlarmsList();
+            updateLiveClock();
+            showToast(targetAlarm.enabled ? 'Alarm enabled' : 'Alarm paused');
+          } else if (action === 'test') {
+            triggerAlarmModal(targetAlarm);
+          } else if (action === 'edit') {
+            openCreateForm(targetAlarm);
+          } else if (action === 'delete') {
+            alarms = alarms.filter(function (a) { return a.id !== id; });
+            saveAlarms();
+            renderAlarmsList();
+            updateLiveClock();
+            showToast('Alarm deleted');
+          }
+        });
+
+        document.getElementById('daySelectorRow').addEventListener('click', function (e) {
+          var pill = e.target.closest('.day-pill');
+          if (!pill) return;
+          var day = pill.getAttribute('data-day');
+          var idx = selectedDays.indexOf(day);
+          if (idx === -1) selectedDays.push(day);
+          else selectedDays.splice(idx, 1);
+          renderDayPills();
+        });
+
+        document.getElementById('btnRandomPresetPhrase').addEventListener('click', function () {
+          var current = document.getElementById('inputAlarmPhrase').value;
+          var pool = presetPhrases.filter(function (p) { return p !== current; });
+          var pick = pool[Math.floor(Math.random() * pool.length)] || presetPhrases[0];
+          document.getElementById('inputAlarmPhrase').value = pick;
+        });
+
+        var presetChips = document.querySelectorAll('.preset-chip');
+        for (var c = 0; c < presetChips.length; c++) {
+          presetChips[c].addEventListener('click', function () {
+            document.getElementById('inputAlarmPhrase').value = this.getAttribute('data-preset');
+          });
+        }
+
+        document.getElementById('inputLoudnessGate').addEventListener('input', updateSliderBadges);
+        document.getElementById('inputMatchThreshold').addEventListener('input', updateSliderBadges);
+
+        var toneBtns = document.querySelectorAll('.tone-option');
+        for (var t = 0; t < toneBtns.length; t++) {
+          toneBtns[t].addEventListener('click', function () {
+            selectedTone = this.getAttribute('data-tone');
+            renderToneOptions();
+            playSingleBurst(selectedTone);
+          });
+        }
+
+        document.getElementById('btnSaveAlarm').addEventListener('click', function () {
+          collectAndSaveAlarm();
+          switchTab('alarms');
+          showToast('Voice-lock alarm saved!');
+        });
+
+        document.getElementById('btnSaveAndTest').addEventListener('click', function () {
+          var saved = collectAndSaveAlarm();
+          switchTab('alarms');
+          triggerAlarmModal(saved);
+        });
+
+        document.getElementById('btnSpeakToDismiss').addEventListener('click', function () {
+          startDismissListening();
+        });
+
+        document.getElementById('btnToggleSimPanel').addEventListener('click', function () {
+          var panel = document.getElementById('simulatorPanel');
+          panel.classList.toggle('hidden');
+        });
+
+        document.getElementById('simVolumeSlider').addEventListener('input', function () {
+          var v = parseInt(this.value, 10) || 75;
+          document.getElementById('simVolLabel').textContent = v + '%';
+          currentLoudness = v;
+          if (v > peakLoudnessReached) peakLoudnessReached = v;
+          updateVerificationGauges();
+          checkDismissalConditions();
+        });
+
+        document.getElementById('simSpeechInput').addEventListener('input', function () {
+          var simVol = parseInt(document.getElementById('simVolumeSlider').value, 10) || 75;
+          currentLoudness = simVol;
+          document.getElementById('liveSpokenTranscript').textContent = '"' + this.value + '"';
+          evaluateSpokenText(this.value, simVol);
+        });
+
+        document.getElementById('btnAutoFillPhrase').addEventListener('click', function () {
+          if (!activeAlarm) return;
+          var targetLoud = Math.max(85, activeAlarm.loudnessGate + 10);
+          document.getElementById('simVolumeSlider').value = targetLoud;
+          document.getElementById('simVolLabel').textContent = targetLoud + '%';
+          document.getElementById('simSpeechInput').value = activeAlarm.phrase;
+          document.getElementById('liveSpokenTranscript').textContent = '"' + activeAlarm.phrase + '"';
+          currentLoudness = targetLoud;
+          evaluateSpokenText(activeAlarm.phrase, targetLoud);
+        });
+
+        document.getElementById('btnCloseSuccessModal').addEventListener('click', function () {
+          document.getElementById('dismissSuccessModal').classList.add('hidden');
+        });
+
+        document.getElementById('btnStartDiagMic').addEventListener('click', startDiagnosticMic);
+        document.getElementById('btnStopDiagMic').addEventListener('click', stopDiagnosticMic);
+
+        document.getElementById('btnPhoneGuide').addEventListener('click', function () {
+          document.getElementById('phoneGuideModal').classList.remove('hidden');
+        });
+        document.getElementById('btnClosePhoneGuide').addEventListener('click', function () {
+          document.getElementById('phoneGuideModal').classList.add('hidden');
+        });
+        document.getElementById('btnGotItPhoneGuide').addEventListener('click', function () {
+          document.getElementById('phoneGuideModal').classList.add('hidden');
+        });
+        document.getElementById('btnWakeLock').addEventListener('click', toggleWakeLock);
+      }
+
+      initEvents();
+      renderAlarmsList();
+      updateLiveClock();
+      checkBrowserSpeechSupport();
+      setInterval(updateLiveClock, 1000);
+    })();
+  </script>
+</body>
+</html>

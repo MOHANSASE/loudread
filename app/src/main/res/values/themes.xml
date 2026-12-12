@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.LoudReadAlarm" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#E11D48</item>
+        <item name="colorPrimaryVariant">#BE123C</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">#090D16</item>
+    </style>
+</resources>
